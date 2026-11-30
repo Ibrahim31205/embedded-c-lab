@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STM32 LabBench — Nucleo-F767ZI Embedded C Workspace</title>
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/main.css" />
+  <link rel="stylesheet" href="./css/board.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand" href="./index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        STM32 LabBench
+      </a>
+
+      <button class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="primaryNav">
+        Menu
+      </button>
+
+      <nav>
+        <ul class="nav-links" id="primaryNav">
+          <li><a href="./index.html" data-page="index.html">Lab Hub</a></li>
+          <li><a href="./uart.html" data-page="uart.html">Ch 3: UART</a></li>
+          <li><a href="./gpio-hal.html" data-page="gpio-hal.html">Ch 4: HAL GPIO</a></li>
+          <li><a href="./gpio-arduino.html" data-page="gpio-arduino.html">Ch 6: Duino GPIO</a></li>
+          <li><a href="./sensors.html" data-page="sensors.html">Ch 7–9: Sensors</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero + Interactive Virtual Nucleo-144 F767ZI -->
+    <section class="hero">
+      <div class="hero-grid">
+        <div>
+          <span class="eyebrow">STM32 Nucleo-144 F767ZI · Embedded C Lab</span>
+          <h1>Re-run every lab experiment and actually see what the hardware does.</h1>
+          <p>
+            An interactive bench for the Embedded C Programming Lab manual—built around the
+            <strong>STM32F767ZIT6</strong> board, <strong>STM32CubeIDE 1.19.0</strong> (STM HAL),
+            and <strong>Arduino IDE v2</strong> (STM32duino). Simulate UART frames, TIM7 interrupts,
+            EXTI debounce, PWM fading, and I²C sensor packets before flashing.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#experiments">Open Lab Modules</a>
+            <a class="btn btn-teal" href="#ide-setup">IDE &amp; USER CODE Guide</a>
+            <a class="btn btn-outline" href="#how-to-use">How to Use</a>
+          </div>
+        </div>
+
+        <aside class="card">
+          <div id="virtualBoard"></div>
+          <div class="board-quick-bar">
+            <span>Quick Test: 3-Bit Count = <strong id="quickCountReadout">0 (000)</strong></span>
+            <button type="button" class="btn btn-outline btn-sm" id="pulseUartBtn">
+              Ping USART3
+            </button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Built-in Instructions -->
+    <section class="section" id="how-to-use">
+      <div class="section-header">
+        <div>
+          <h2>How to Use This Workspace</h2>
+          <p>Three steps to rebuild the entire manual from memory with real hardware intuition.</p>
+        </div>
+      </div>
+
+      <ol class="steps-list">
+        <li class="step-card">
+          <span class="step-num">1</span>
+          <h3>Test on the Virtual Nucleo</h3>
+          <p>Press <code>B1 USER (PC13)</code> above—it cycles LD1 (<code>PB0</code>), LD2 (<code>PB7</code>), and LD3 (<code>PB14</code>) in 3-bit binary, just like Chapter 4.</p>
+        </li>
+        <li class="step-card">
+          <span class="step-num">2</span>
+          <h3>Walk Through Each Module</h3>
+          <p>Open any chapter bench below to inspect the exact CubeMX settings, toggle Single vs. Parts <code>USER CODE</code> views, and trace live signals.</p>
+        </li>
+        <li class="step-card">
+          <span class="step-num">3</span>
+          <h3>Rebuild in CubeIDE / Arduino</h3>
+          <p>Create ordered projects inside your <code>embedded_c_lab</code> workspace (e.g., <code>1.1_serial_transmission</code>) and check off every task below.</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- All Lab Experiments -->
+    <section class="section" id="experiments">
+      <div class="section-header">
+        <div>
+          <h2>Lab Experiments &amp; Task Tracker</h2>
+          <p>Mapped directly to Chapters 3–9 of the Embedded C Lab manual. Saved automatically in browser storage.</p>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <span class="progress-label" id="progressLabel">0 / 14 done</span>
+          <button class="btn btn-danger-outline btn-sm" id="resetProgress" type="button">Reset</button>
+        </div>
+      </div>
+
+      <div class="card-grid-2">
+        <!-- Chapter 3: UART -->
+        <article class="card exp-card">
+          <div>
+            <div class="badge-row">
+              <span class="badge hal">Ch 3 · CubeIDE HAL</span>
+              <span class="badge">USART3 · PD8/PD9 · 9600</span>
+            </div>
+            <h3>UART Serial Communication</h3>
+            <p>Polling vs. interrupt serial transfers over ST-LINK VCP, plus 1-second <code>TIM7</code> periodic telemetry.</p>
+            <ul class="sub-list">
+              <li><label class="check-item"><input type="checkbox" data-task="ch3-tx" /><span>Task 1: Simple Transmit ("Hello, UART!")</span></label></li>
+              <li><label class="check-item"><input type="checkbox" data-task="ch3-loopback" /><span>Task 2: Polling Loopback (<code>rxBuffer[5]</code>)</span></label></li>
+              <li><label class="check-item"><input type="checkbox" data-task="ch3-timer" /><span>Task 3: 1s String via <code>TIM7</code> Interrupt</span></label></li>
+              <li><label class="check-item"><input type="checkbox" data-task="ch3-irq" /><span>Task 4: Async Echo via <code>HAL_UART_Receive_IT</code></span></label></li>
+            </ul>
+          </div>
+          <a class="btn btn-primary" href="./uart.html">Open Ch 3 UART Bench →</a>
+        </article>
+
+        <!-- Chapter 4: HAL GPIO -->
+        <article class="card exp-card">
+          <div>
+            <div class="badge-row">
+              <span class="badge hal">Ch 4 · CubeIDE HAL</span>
+              <span class="badge irq">TIM7 &amp; EXTI13</span>
+            </div>
+            <h3>3-Bit LED Binary Counter</h3>
+            <p>Count <code>000</code>–<code>111</code> across <code>PB0</code>, <code>PB7</code>, and <code>PB14</code> comparing blocking delays against NVIC interrupts.</p>
+            <ul class="sub-list">
+              <li><label class="check-item"><input type="checkbox" data-task="ch4-delay" /><span>Task 1: Blocking <code>HAL_Delay(1000)</code> For Loop</span></label></li>
+              <li><label class="check-item"><input type="checkbox" data-task="ch4-timer" /><span>Task 2: Non-Blocking <code>TIM7</code> Interrupt (1s)</span></label></li>
+              <li><label class="check-item"><input type="checkbox" data-task="ch4-exti" /><span>Task 3: <code>PC13</code> Button EXTI + 50ms Debounce</span></label></li>
+            </ul>
+          </div>
+          <a class="btn btn-primary" href="./gpio-hal.html">Open Ch 4 HAL GPIO Bench →</a>
+        </article>
+
+        <!-- Chapter 6: STM32Duino GPIO -->
+        <article class="card exp-card">
+          <div>
+            <div class="badge-row">
+              <span class="badge arduino">Ch 6 · Arduino IDE v2</span>
+              <span class="badge">STM32duino · PWM &amp; ADC</span>
+            </div>
+            <h3>GPIO using STM32Duino</h3>
+            <p>Digital output, software debounce, alternating PWM fading, and <code>A0</code> potentiometer calibration.</p>
+            <ul class="sub-list">
+              <li><label class="check-item"><input type="checkbox" data-task="ch6-blink" /><span>Part 1: Simple Blink (PB0 &amp; all 3 LEDs)</span></label></li>
+              <li><label class="check-item"><input type="checkbox" data-task="ch6-debounce" /><span>Part 2: Debounce Input (PC13 cycling LEDs)</span></label></li>
+              <li><label class="check-item"><input type="checkbox" data-task="ch6-fading" /><span>Part 3: PWM Fading (Alternating PB0 / PB7)</span></label></li>
+              <li><label class="check-item"><input type="checkbox" data-task="ch6-calib" /><span>Part 4: 10s Analog Calibration on <code>A0</code></span></label></li>
+            </ul>
+          </div>
+          <a class="btn btn-teal" href="./gpio-arduino.html">Open Ch 6 Duino GPIO →</a>
+        </article>
+
+        <!-- Chapters 7-9: Sensors -->
+        <article class="card exp-card">
+          <div>
+            <div class="badge-row">
+              <span class="badge arduino">Ch 7–9 · Arduino IDE v2</span>
+              <span class="badge">pulseIn &amp; I²C Wire.h</span>
+            </div>
+            <h3>Sensor Interfacing Lab</h3>
+            <p>Ultrasonic time-of-flight, direct I²C temperature bit-masking, and 6-axis IMU smoothing + Serial Plotter.</p>
+            <ul class="sub-list">
+              <li><label class="check-item"><input type="checkbox" data-task="ch7-hcsr04" /><span>Ch 7: HC-SR04 (D12/D13), 10-Avg &amp; PWM Fade</span></label></li>
+              <li><label class="check-item"><input type="checkbox" data-task="ch8-mcp9808" /><span>Ch 8: MCP9808 (<code>0x18</code>) Seeed &amp; Raw <code>Wire.h</code></span></label></li>
+              <li><label class="check-item"><input type="checkbox" data-task="ch9-mpu6050" /><span>Ch 9: MPU-6050 (<code>0x68</code>) Raw &amp; 20-Sample Avg</span></label></li>
+            </ul>
+          </div>
+          <a class="btn btn-teal" href="./sensors.html">Open Ch 7–9 Sensor Lab →</a>
+        </article>
+      </div>
+    </section>
+
+    <!-- Chapter 2 & Chapter 5 IDE Setup Reference -->
+    <section class="section" id="ide-setup">
+      <div class="card">
+        <div class="section-header">
+          <div>
+            <h2>Chapters 2 &amp; 5 — IDE Setup &amp; Troubleshooting</h2>
+            <p>Exact setup steps, workspace conventions, and fixes from the lab manual.</p>
+          </div>
+
+          <div class="pill-group" role="tablist" aria-label="IDE setup switcher">
+            <button class="pill-chip active" role="tab" aria-selected="true" data-ide="cubeide">
+              Ch 2: STM32CubeIDE 1.19.0
+            </button>
+            <button class="pill-chip" role="tab" aria-selected="false" data-ide="arduino">
+              Ch 5: Arduino IDE v2 + STM32duino
+            </button>
+          </div>
+        </div>
+
+        <!-- Chapter 2 Panel -->
+        <div class="setup-panel active" id="panel-cubeide">
+          <div class="setup-box">
+            <h3>Project Setup &amp; Conventions</h3>
+            <ol>
+              <li>Log in to MyST first: <strong>Help → STMCube Updates → Connection to MyST</strong> (required to download board firmware).</li>
+              <li>Create workspace named <code>embedded_c_lab</code>; name projects <code>{ex}.{task}_{name}</code> (e.g., <code>1.1_serial_transmission</code>).</li>
+              <li>Target Selection → <strong>Board Selector</strong> → search <code>NUCLEO-F767ZI</code> → C / Executable / STM32Cube → Initialize peripherals in default mode.</li>
+              <li>Edit only <code>Core/Src/main.c</code> inside <code>/* USER CODE BEGIN ... */</code> slots; save <code>.ioc</code> (<code>Ctrl+S</code>) to regenerate.</li>
+            </ol>
+          </div>
+
+          <div class="setup-box">
+            <h3>Troubleshooting &amp; Serial Terminal</h3>
+            <ul>
+              <li><strong>Warning icon on project folder:</strong> Project didn't generate properly—check MyST login.</li>
+              <li><strong>Workspace in use:</strong> Kill CubeIDE and delete <code>.lock</code> inside <code>.metadata</code> (don't delete the whole folder).</li>
+              <li><strong>Linux GDB <code>libncurses.so.5</code> error:</strong> Install <code>libncurses5</code> (Ubuntu) or <code>ncurses5-compat-libs</code> (Arch).</li>
+              <li><strong>COM port:</strong> Windows <code>Win+X → M</code> (Device Manager → Ports) or Linux <code>/dev/ttyACM0</code>.</li>
+            </ul>
+            <div class="callout-red">
+              <strong>Built-in Terminal Caution:</strong> When installing the Eclipse Terminal extension, pick <strong>Eclipse Repository</strong> in "Work with"—never select <em>All Available Sites</em> or the IDE may freeze.
+            </div>
+          </div>
+
+          <div class="setup-box setup-box-full">
+            <h3><code>main.c</code> USER CODE Slot Cheat Sheet (Section 2.6)</h3>
+            <div class="table-scroll">
+              <table class="ref-table">
+                <thead>
+                  <tr>
+                    <th>Slot Name</th>
+                    <th>Position in <code>main.c</code></th>
+                    <th>What Goes Here in This Lab</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td><code>Includes / PTD / PD / PM</code></td><td>After default includes</td><td>User includes, typedefs, <code>#define DEBOUNCE_DELAY_MS 50</code>, macros</td></tr>
+                  <tr><td><code>PV</code></td><td>Before <code>main()</code></td><td>Global variables like <code>volatile uint8_t counter = 0;</code> or <code>rxBuffer</code></td></tr>
+                  <tr><td><code>PFP / 0</code></td><td>Before <code>main()</code></td><td>Function prototypes and helper functions like <code>increment_counter()</code></td></tr>
+                  <tr><td><code>1</code></td><td>Inside <code>main()</code> before HAL init</td><td>Local variables only (HAL functions cannot be called here yet)</td></tr>
+                  <tr><td><code>2</code></td><td>Inside <code>main()</code> after HAL init</td><td>One-time startup HAL calls (<code>HAL_TIM_Base_Start_IT</code>, <code>HAL_UART_Receive_IT</code>)</td></tr>
+                  <tr><td><code>WHILE</code></td><td>Inside <code>while (1)</code></td><td>Main super-loop code (polling loopback or <code>HAL_Delay</code> counter)</td></tr>
+                  <tr><td><code>4</code></td><td>After <code>main()</code></td><td>Interrupt callbacks (<code>HAL_TIM_PeriodElapsedCallback</code>, <code>HAL_GPIO_EXTI_Callback</code>, <code>HAL_UART_RxCpltCallback</code>)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chapter 5 Panel -->
+        <div class="setup-panel" id="panel-arduino">
+          <div class="setup-box">
+            <h3>Board &amp; Library Configuration</h3>
+            <ol>
+              <li>Install <strong>Arduino IDE v2</strong> and add STM32duino core via Boards Manager.</li>
+              <li>Select <strong>Tools → Board → STM32 Boards → Nucleo-144</strong>.</li>
+              <li>Crucial: Set <strong>Tools → Board part number → Nucleo-F767ZI</strong> before uploading.</li>
+              <li>Install lab libraries: <code>Seeed_MCP9808</code> via <em>Sketch → Include Library → Add .zip Library</em>, and <code>MPU6050</code> (by Electronic Cats) via Library Manager.</li>
+            </ol>
+          </div>
+
+          <div class="setup-box">
+            <h3>Manual Package Fix (Section 5.2)</h3>
+            <ol>
+              <li>If Boards Manager fails to download the STM32 core, download and extract the manual STM32 package ZIP.</li>
+              <li>Navigate to: <code>C:\Users\&lt;User name&gt;\AppData\Local\Arduino15\staging\packages</code></li>
+              <li>Copy only the extracted files/folders <strong>into</strong> the existing <code>packages</code> directory, then restart Arduino IDE.</li>
+            </ol>
+            <div class="callout-red">
+              <strong>Important:</strong> Never replace or overwrite the existing <code>packages</code> folder—copy the extracted contents inside it so existing Arduino files aren't lost.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      STM32 LabBench · Nucleo-144 F767ZI Embedded C Lab Workspace
+    </div>
+  </footer>
+
+  <script src="./js/nav.js"></script>
+  <script src="./js/nucleo-board.js"></script>
+  <script src="./js/hub.js"></script>
+</body>
+</html>
