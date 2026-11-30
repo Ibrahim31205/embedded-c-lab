@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ch 4: HAL GPIO &amp; 3-Bit Counter — STM32 LabBench</title>
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/main.css" />
+  <link rel="stylesheet" href="./css/board.css" />
+  <link rel="stylesheet" href="./css/lab.css" />
+  <style>
+    /* Page-specific styles for Bitwise LED Decoder & CPU Timeline */
+    .bit-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+      margin-top: 0.9rem;
+    }
+
+    .bit-card {
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 0.85rem;
+      text-align: center;
+      font-family: var(--font-mono);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .bit-card.is-high-red {
+      border-color: #f87171;
+      background: rgba(239, 68, 68, 0.14);
+    }
+
+    .bit-card.is-high-blue {
+      border-color: #60a5fa;
+      background: rgba(59, 130, 246, 0.16);
+    }
+
+    .bit-card.is-high-green {
+      border-color: #34f5a4;
+      background: rgba(24, 214, 134, 0.14);
+    }
+
+    .bit-card-role {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .bit-card-val {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin: 0.15rem 0;
+      color: var(--text-primary);
+    }
+
+    .bit-card-expr {
+      font-size: 0.78rem;
+      color: var(--accent-teal);
+    }
+
+    .counter-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      background: var(--bg-base);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 0.9rem 1.15rem;
+      font-family: var(--font-mono);
+    }
+
+    .counter-big {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .counter-big span {
+      color: var(--accent-indigo-hover);
+    }
+
+    .delay-bar-track {
+      width: 100%;
+      height: 10px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+    }
+
+    .delay-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent-red);
+      transition: width 0.05s linear;
+    }
+
+    .truth-table-active td {
+      background: var(--accent-indigo-soft);
+      color: var(--text-primary) !important;
+      font-weight: 700;
+    }
+
+    @media (max-width: 640px) {
+      .bit-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand" href="./index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        STM32 LabBench
+      </a>
+
+      <button class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="primaryNav">
+        Menu
+      </button>
+
+      <nav>
+        <ul class="nav-links" id="primaryNav">
+          <li><a href="./index.html" data-page="index.html">Lab Hub</a></li>
+          <li><a href="./uart.html" data-page="uart.html">Ch 3: UART</a></li>
+          <li><a href="./gpio-hal.html" data-page="gpio-hal.html">Ch 4: HAL GPIO</a></li>
+          <li><a href="./gpio-arduino.html" data-page="gpio-arduino.html">Ch 6: Duino GPIO</a></li>
+          <li><a href="./sensors.html" data-page="sensors.html">Ch 7–9: Sensors</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Page Header -->
+    <section class="lab-header">
+      <span class="eyebrow">Chapter 4 · STM32CubeIDE + STM32 HAL · PB0 / PB7 / PB14 &amp; PC13</span>
+      <h1>3-Bit LED Counter: Delay vs. TIM7 vs. EXTI</h1>
+      <p>
+        Drive the Nucleo-F767ZI's three onboard LEDs (<code>LD1 PB0</code>, <code>LD2 PB7</code>,
+        <code>LD3 PB14</code>) from <code>000</code> to <code>111</code>. Compare how
+        <code>HAL_Delay(1000)</code> freezes the CPU, how <code>TIM7</code> frees up
+        <code>while (1)</code>, and why <code>PC13</code> external interrupts need a 50 ms debounce guard.
+      </p>
+    </section>
+
+    <!-- Built-in Instructions -->
+    <div class="guide-banner">
+      <strong>How to test the difference:</strong> In <strong>Task 1</strong>, click
+      <em>Test Background Task</em> while the red delay bar is filling—the CPU ignores it until the
+      1-second delay ends. Switch to <strong>Task 2</strong> and watch the <code>while (1)</code>
+      loop counter race ahead freely while <code>TIM7</code> flips LEDs in the background. In
+      <strong>Task 3</strong>, turn on <em>Mechanical Bounce</em> and slide debounce to
+      <code>0 ms</code> vs. <code>50 ms</code> while clicking <code>B1 USER (PC13)</code>.
+    </div>
+
+    <!-- Task Switcher -->
+    <div class="task-bar">
+      <div class="pill-group" role="tablist" aria-label="Chapter 4 GPIO Tasks">
+        <button class="pill-chip active" role="tab" aria-selected="true" data-gpio-task="delay">
+          Task 1: HAL_Delay(1000)
+        </button>
+        <button class="pill-chip" role="tab" aria-selected="false" data-gpio-task="timer">
+          Task 2: TIM7 Interrupt
+        </button>
+        <button class="pill-chip" role="tab" aria-selected="false" data-gpio-task="exti">
+          Task 3: PC13 EXTI + Debounce
+        </button>
+      </div>
+
+      <button type="button" class="btn btn-outline btn-sm" id="clearEventLogBtn">
+        Clear Trace Log
+      </button>
+    </div>
+
+    <!-- Main Bench Grid -->
+    <section class="bench-grid">
+      <!-- Left: Counter & Bitwise Decoder + Task Controls + Execution Trace -->
+      <div class="bench-stack">
+        <!-- Live 3-Bit Bitwise Mask Decoder -->
+        <div class="card">
+          <div class="counter-banner">
+            <div>
+              <div style="font-size: 0.78rem; color: var(--text-muted);">3-BIT BINARY COUNTER</div>
+              <div class="counter-big">
+                Decimal: <span id="decVal">0</span> &nbsp;|&nbsp; Binary: <span id="binVal">000</span>
+              </div>
+            </div>
+            <div class="control-row">
+              <button type="button" class="btn btn-teal btn-sm" id="startStopBtn">Start</button>
+              <button type="button" class="btn btn-outline btn-sm" id="resetCounterBtn">Reset to 000</button>
+            </div>
+          </div>
+
+          <div class="bit-grid">
+            <div class="bit-card" id="bitCard2">
+              <div class="bit-card-role">LD3 Red · PB14 (MSB)</div>
+              <div class="bit-card-val" id="bitVal2">0</div>
+              <div class="bit-card-expr">(counter &amp; 0x04)</div>
+            </div>
+            <div class="bit-card" id="bitCard1">
+              <div class="bit-card-role">LD2 Blue · PB7 (Bit 1)</div>
+              <div class="bit-card-val" id="bitVal1">0</div>
+              <div class="bit-card-expr">(counter &amp; 0x02)</div>
+            </div>
+            <div class="bit-card" id="bitCard0">
+              <div class="bit-card-role">LD1 Green · PB0 (LSB)</div>
+              <div class="bit-card-val" id="bitVal0">0</div>
+              <div class="bit-card-expr">(counter &amp; 0x01)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Task 1 Controls: HAL_Delay Blocking -->
+        <div class="control-box" id="ctrl-delay">
+          <div class="control-row" style="justify-content: space-between;">
+            <label class="control-label" for="delayMsRange">
+              <code>HAL_Delay</code> Duration: <strong id="delayMsLabel">1000 ms</strong>
+            </label>
+            <input type="range" id="delayMsRange" min="300" max="2000" step="100" value="1000" />
+          </div>
+
+          <div>
+            <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.35rem;">
+              <span>SysTick Busy-Wait Stall Progress</span>
+              <span id="delayBarPct">Idle</span>
+            </div>
+            <div class="delay-bar-track">
+              <div class="delay-bar-fill" id="delayBarFill"></div>
+            </div>
+          </div>
+
+          <div class="control-row" style="justify-content: space-between;">
+            <button type="button" class="btn btn-danger-outline btn-sm" id="testBlockingBtn">
+              Try Background Task in while(1)
+            </button>
+            <span style="font-family: var(--font-mono); font-size: 0.85rem; color: var(--text-secondary);">
+              Queued/Missed calls: <strong id="blockedMissCount" style="color: #ffb8bf;">0</strong>
+            </span>
+          </div>
+        </div>
+
+        <!-- Task 2 Controls: TIM7 Interrupt -->
+        <div class="control-box hidden" id="ctrl-timer">
+          <div class="control-row" style="justify-content: space-between;">
+            <div class="control-row">
+              <label class="control-label" for="tim7Psc">PSC + 1:</label>
+              <input type="number" class="num-input" id="tim7Psc" min="1000" max="65536" step="1000" value="48000" />
+              <label class="control-label" for="tim7Arr">ARR + 1:</label>
+              <input type="number" class="num-input" id="tim7Arr" min="200" max="10000" step="200" value="2000" />
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="resetTim7Btn">Default (1s)</button>
+          </div>
+
+          <div class="metric-grid">
+            <div class="metric-box">
+              <span>TIM7 Period</span>
+              <strong id="tim7PeriodVal">1.000 s</strong>
+            </div>
+            <div class="metric-box">
+              <span>Free <code>while(1)</code> Cycles</span>
+              <strong id="freeLoopCycles">0</strong>
+            </div>
+            <div class="metric-box">
+              <span>TIM7 IRQs Fired</span>
+              <strong id="tim7IrqCount">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Task 3 Controls: PC13 EXTI + Switch Bounce Simulator -->
+        <div class="control-box hidden" id="ctrl-exti">
+          <div class="control-row" style="justify-content: space-between;">
+            <label class="control-label" for="debounceSlider">
+              <code>DEBOUNCE_DELAY_MS</code>: <strong id="debounceLabel">50 ms</strong>
+            </label>
+            <input type="range" id="debounceSlider" min="0" max="200" step="10" value="50" />
+          </div>
+
+          <label class="check-item">
+            <input type="checkbox" id="bounceSimToggle" checked />
+            <span>Simulate real mechanical switch bounce (fires 3 rapid falling edges spaced 15 ms apart per press)</span>
+          </label>
+
+          <div class="control-row" style="justify-content: space-between;">
+            <button type="button" class="btn btn-primary btn-sm" id="pressPc13Btn">
+              Press B1 USER (PC13)
+            </button>
+            <span style="font-family: var(--font-mono); font-size: 0.85rem; color: var(--text-secondary);">
+              Raw Edges: <strong id="rawEdgeCount">0</strong> · Accepted: <strong id="acceptedEdgeCount" style="color: var(--accent-teal);">0</strong> · Filtered: <strong id="filteredEdgeCount" style="color: #ffb8bf;">0</strong>
+            </span>
+          </div>
+        </div>
+
+        <!-- Live Execution Trace Log -->
+        <div class="terminal-window">
+          <div class="terminal-topbar">
+            <span class="term-status">
+              <span class="term-dot" aria-hidden="true"></span>
+              CPU / NVIC / GPIO Execution Trace
+            </span>
+            <span id="traceModeLabel">Task 1: HAL_Delay</span>
+          </div>
+          <div class="terminal-log" id="eventTraceLog" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- Right: Virtual Nucleo-F767ZI + Progress Sync + Concept + Binary Truth Table -->
+      <div class="bench-stack">
+        <div class="card">
+          <div id="gpioVirtualBoard"></div>
+        </div>
+
+        <div class="task-complete-bar">
+          <label class="check-item">
+            <input type="checkbox" id="currentTaskCheck" />
+            <span id="currentTaskCheckLabel">Mark Task 1 done on Lab Hub</span>
+          </label>
+          <a href="./index.html#experiments" class="btn btn-outline btn-sm">View Hub Progress</a>
+        </div>
+
+        <div class="card">
+          <h2 style="font-size: var(--text-lg); margin-bottom: 0.6rem;">What the Silicon Is Doing</h2>
+          <p id="conceptExplain" style="font-size: var(--text-sm); color: var(--text-secondary);"></p>
+        </div>
+
+        <!-- Binary Truth Table highlighting current state -->
+        <div class="card">
+          <h2 style="font-size: var(--text-lg); margin-bottom: 0.35rem;">3-Bit LED Output Map</h2>
+          <p style="font-size: var(--text-sm); color: var(--text-secondary);">
+            Active row tracks the virtual Nucleo board in real time.
+          </p>
+          <div class="table-scroll">
+            <table class="ref-table">
+              <thead>
+                <tr>
+                  <th>Count</th>
+                  <th>Binary</th>
+                  <th>LD3 (PB14)</th>
+                  <th>LD2 (PB7)</th>
+                  <th>LD1 (PB0)</th>
+                </tr>
+              </thead>
+              <tbody id="truthTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Single View / Parts View Code Explorer -->
+    <section class="section">
+      <div class="card">
+        <div class="code-viewer-head">
+          <div>
+            <h2 style="font-size: var(--text-xl);">Lab Manual C Code (<code>Core/Src/main.c</code>)</h2>
+            <p style="font-size: var(--text-sm); color: var(--text-secondary);">
+              Switch between <strong>Single View</strong> and <strong>Parts View</strong> to paste straight into CubeIDE.
+            </p>
+          </div>
+          <div class="pill-group" role="group" aria-label="Code View Mode">
+            <button type="button" class="pill-chip active" data-code-view="single">Single View</button>
+            <button type="button" class="pill-chip" data-code-view="parts">Parts View</button>
+          </div>
+        </div>
+        <div class="code-parts" id="codeContainer"></div>
+      </div>
+    </section>
+
+    <!-- CubeMX .ioc Configuration Cheat Sheet -->
+    <section class="section" style="padding-top: 0;">
+      <div class="card">
+        <h2 style="font-size: var(--text-xl); margin-bottom: 0.5rem;">CubeMX <code>.ioc</code> Setup Checklist (Chapter 4)</h2>
+        <div class="table-scroll">
+          <table class="ref-table">
+            <thead>
+              <tr>
+                <th>Peripheral / Pin</th>
+                <th>CubeMX Configuration</th>
+                <th>Used In</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>PB0</code>, <code>PB7</code>, <code>PB14</code></td>
+                <td><code>GPIO_Output</code> (Default enabled when initializing Nucleo-F767ZI peripherals)</td>
+                <td>Tasks 1, 2, 3</td>
+              </tr>
+              <tr>
+                <td><code>TIM7</code></td>
+                <td>PSC = <code>48000-1</code>, Counter Mode = <code>Up</code>, ARR = <code>2000-1</code>, NVIC <code>TIM7 global interrupt</code> enabled</td>
+                <td>Task 2</td>
+              </tr>
+              <tr>
+                <td><code>PC13</code> (USER_BUTTON)</td>
+                <td><code>GPIO_EXTI13</code>, Mode = <code>External Interrupt Mode with Falling edge trigger detection</code>, Pull = <code>No pull-up and no pull-down</code>, NVIC <code>EXTI line[15:10] interrupts</code> enabled</td>
+                <td>Task 3</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      STM32 LabBench · Chapter 4: 3-Bit LED Counter (Nucleo-144 F767ZI)
+    </div>
+  </footer>
+
+  <script src="./js/nav.js"></script>
+  <script src="./js/nucleo-board.js"></script>
+  <script src="./js/gpio-hal.js"></script>
+</body>
+</html>
