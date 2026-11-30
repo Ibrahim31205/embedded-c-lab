@@ -1,0 +1,400 @@
+/* css/lab.css — Shared Workspace Styles for Experiment Bench Pages (Ch 3, 4, 6, 7–9) */
+
+.lab-header {
+  padding: 2.2rem 0 1.4rem;
+}
+
+.lab-header h1 {
+  font-size: var(--text-2xl);
+  line-height: 1.2;
+  margin-bottom: 0.65rem;
+}
+
+.lab-header p {
+  color: var(--text-secondary);
+  max-width: 70ch;
+}
+
+.task-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1.25rem 0 1.5rem;
+}
+
+/* Main 2-Column Bench Layout */
+.bench-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 1.35rem;
+  align-items: start;
+}
+
+.bench-stack {
+  display: grid;
+  gap: 1.25rem;
+}
+
+/* Instruction Strip inside Lab Pages */
+.guide-banner {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--accent-teal);
+  border-radius: 14px;
+  padding: 1rem 1.2rem;
+  margin-bottom: 1.35rem;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.guide-banner strong {
+  color: var(--text-primary);
+}
+
+/* Serial Monitor Terminal */
+.terminal-window {
+  background: #06080d;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.terminal-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.7rem 1rem;
+  background: #101423;
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.term-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--accent-teal);
+  font-weight: 600;
+}
+
+.term-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent-teal);
+  box-shadow: 0 0 8px var(--accent-teal);
+}
+
+.terminal-log {
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  padding: 1rem;
+  min-height: 230px;
+  max-height: 300px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.log-line {
+  display: flex;
+  gap: 0.65rem;
+  word-break: break-word;
+}
+
+.log-tag {
+  flex-shrink: 0;
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 0.08rem 0.5rem;
+  border-radius: var(--radius-pill);
+  align-self: flex-start;
+}
+
+.log-tx .log-tag {
+  background: var(--accent-teal-soft);
+  color: var(--accent-teal);
+}
+
+.log-rx .log-tag {
+  background: var(--accent-indigo-soft);
+  color: #bcb7ff;
+}
+
+.log-sys .log-tag {
+  background: rgba(139, 149, 181, 0.16);
+  color: var(--text-muted);
+}
+
+.log-err .log-tag {
+  background: var(--accent-red-soft);
+  color: #ffb8bf;
+}
+
+.terminal-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  background: #0d101c;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.text-input,
+.num-input,
+.select-input {
+  background: var(--bg-base);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  padding: 0.6rem 1rem;
+  outline: none;
+  transition: border-color var(--transition);
+}
+
+.text-input {
+  flex: 1;
+  min-width: 180px;
+}
+
+.num-input {
+  width: 120px;
+}
+
+.text-input:focus,
+.num-input:focus,
+.select-input:focus {
+  border-color: var(--accent-indigo);
+}
+
+/* Hardware Control Groups */
+.control-box {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 1.15rem;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.control-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* Buffer Visualizer (rxBuffer[N]) */
+.buffer-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.buf-slot {
+  min-width: 58px;
+  padding: 0.45rem 0.6rem;
+  border-radius: 12px;
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-base);
+  text-align: center;
+  font-family: var(--font-mono);
+}
+
+.buf-slot.filled {
+  border-style: solid;
+  border-color: var(--accent-indigo);
+  background: var(--accent-indigo-soft);
+}
+
+.buf-idx {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.buf-val {
+  display: block;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* UART 8N1 Bit-Frame Visualizer */
+.frame-track {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(46px, 1fr));
+  gap: 0.35rem;
+  overflow-x: auto;
+  padding-bottom: 0.35rem;
+}
+
+.bit-cell {
+  border-radius: 10px;
+  padding: 0.5rem 0.3rem;
+  text-align: center;
+  font-family: var(--font-mono);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-base);
+}
+
+.bit-cell.bit-high {
+  border-color: var(--accent-teal);
+  background: var(--accent-teal-soft);
+}
+
+.bit-cell.bit-low {
+  border-color: var(--border-strong);
+  background: #0d101b;
+}
+
+.bit-cell.bit-start {
+  border-color: var(--accent-red);
+  background: var(--accent-red-soft);
+}
+
+.bit-cell.bit-stop {
+  border-color: var(--accent-indigo);
+  background: var(--accent-indigo-soft);
+}
+
+.bit-label {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.bit-val {
+  display: block;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.frame-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+
+.frame-meta strong {
+  color: var(--accent-teal);
+}
+
+/* Formula & Metric Chips */
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+}
+
+.metric-box {
+  background: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 0.75rem 0.9rem;
+  font-family: var(--font-mono);
+}
+
+.metric-box span {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.metric-box strong {
+  font-size: 1.02rem;
+  color: var(--accent-teal);
+}
+
+/* Code Viewer (Single vs Parts View) */
+.code-viewer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+}
+
+.code-parts {
+  display: grid;
+  gap: 1rem;
+}
+
+.code-block-card {
+  background: #070910;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.code-block-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.55rem 0.95rem;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  color: var(--accent-teal);
+}
+
+.code-pre {
+  margin: 0;
+  padding: 1rem 1.1rem;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: #e6ebff;
+}
+
+.task-complete-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.95rem 1.15rem;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+@media (max-width: 960px) {
+  .bench-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .metric-grid {
+    grid-template-columns: 1fr;
+  }
+}
