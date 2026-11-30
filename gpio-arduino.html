@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ch 6: STM32Duino GPIO Lab — STM32 LabBench</title>
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/main.css" />
+  <link rel="stylesheet" href="./css/board.css" />
+  <link rel="stylesheet" href="./css/lab.css" />
+  <style>
+    /* Page-specific styles for PWM Oscilloscope & A0 Potentiometer */
+    .pwm-bars {
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .pwm-row {
+      display: grid;
+      gap: 0.35rem;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+    }
+
+    .pwm-row-head {
+      display: flex;
+      justify-content: space-between;
+      color: var(--text-secondary);
+    }
+
+    .pwm-track {
+      height: 14px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+    }
+
+    .pwm-fill-green {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0f5c43, #34f5a4);
+      transition: width 0.05s linear;
+    }
+
+    .pwm-fill-blue {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #1d4ed8, #60a5fa);
+      transition: width 0.05s linear;
+    }
+
+    .wave-canvas {
+      width: 100%;
+      height: 115px;
+      background: #06080d;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      display: block;
+    }
+
+    .pot-wrap {
+      display: grid;
+      gap: 0.65rem;
+      background: var(--bg-base);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 1rem;
+    }
+
+    .pot-slider {
+      width: 100%;
+      accent-color: var(--accent-teal);
+      cursor: pointer;
+    }
+
+    .calib-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      padding: 0.25rem 0.75rem;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+    }
+
+    .calib-badge.calibrating {
+      border-color: #60a5fa;
+      background: rgba(59, 130, 246, 0.16);
+      color: #dbeafe;
+    }
+
+    .calib-badge.running {
+      border-color: var(--accent-teal);
+      background: var(--accent-teal-soft);
+      color: #c5fff2;
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand" href="./index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        STM32 LabBench
+      </a>
+
+      <button class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="primaryNav">
+        Menu
+      </button>
+
+      <nav>
+        <ul class="nav-links" id="primaryNav">
+          <li><a href="./index.html" data-page="index.html">Lab Hub</a></li>
+          <li><a href="./uart.html" data-page="uart.html">Ch 3: UART</a></li>
+          <li><a href="./gpio-hal.html" data-page="gpio-hal.html">Ch 4: HAL GPIO</a></li>
+          <li><a href="./gpio-arduino.html" data-page="gpio-arduino.html">Ch 6: Duino GPIO</a></li>
+          <li><a href="./sensors.html" data-page="sensors.html">Ch 7–9: Sensors</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Page Header -->
+    <section class="lab-header">
+      <span class="eyebrow">Chapter 6 · Arduino IDE v2 + STM32Duino · Nucleo-144 F767ZI</span>
+      <h1>GPIO using STM32Duino: Digital, PWM &amp; ADC</h1>
+      <p>
+        Switch from STM32 HAL to Arduino's simplified API (<code>digitalWrite</code>,
+        <code>digitalRead</code>, <code>analogWrite</code>, <code>analogRead</code>) on the exact same
+        <strong>Nucleo-F767ZI</strong> silicon. Every part includes both the starter example and the
+        manual's modified lab task.
+      </p>
+    </section>
+
+    <!-- Built-in Instructions -->
+    <div class="guide-banner">
+      <strong>How to test this bench:</strong> Pick any of the 4 parts below, toggle between the
+      <strong>Base Example</strong> and <strong>Modified Lab Task</strong>, and watch the virtual
+      Nucleo-F767ZI respond live. In <strong>Part 4 (Calibration)</strong>, sweep the
+      <code>A0</code> potentiometer slider back and forth while <code>LD2 (PB7)</code> is blue to
+      teach the MCU your min/max range.
+    </div>
+
+    <!-- Part Switcher -->
+    <div class="task-bar">
+      <div class="pill-group" role="tablist" aria-label="Chapter 6 STM32Duino Parts">
+        <button class="pill-chip active" role="tab" aria-selected="true" data-duino-part="blink">
+          Part 1: Simple Blink
+        </button>
+        <button class="pill-chip" role="tab" aria-selected="false" data-duino-part="debounce">
+          Part 2: Debounce Input
+        </button>
+        <button class="pill-chip" role="tab" aria-selected="false" data-duino-part="fading">
+          Part 3: PWM Fading
+        </button>
+        <button class="pill-chip" role="tab" aria-selected="false" data-duino-part="calib">
+          Part 4: A0 Calibration
+        </button>
+      </div>
+
+      <button type="button" class="btn btn-outline btn-sm" id="clearSerialBtn">
+        Clear Serial Monitor
+      </button>
+    </div>
+
+    <!-- Bench Grid -->
+    <section class="bench-grid">
+      <!-- Left: Part Controls + Wave / ADC Visuals + Serial Monitor -->
+      <div class="bench-stack">
+        <!-- Part 1: Blink Controls -->
+        <div class="control-box" id="ctrl-blink">
+          <div class="control-row" style="justify-content: space-between;">
+            <div class="pill-group" role="group" aria-label="Blink Mode">
+              <button type="button" class="pill-chip active" data-blink-mode="base">
+                Base: PB0 (LED_BUILTIN)
+              </button>
+              <button type="button" class="pill-chip" data-blink-mode="task">
+                Task: All 3 LEDs (PB0, PB7, PB14)
+              </button>
+            </div>
+            <button type="button" class="btn btn-teal btn-sm" id="blinkToggleBtn">Stop Blink</button>
+          </div>
+
+          <div class="control-row" style="justify-content: space-between;">
+            <label class="control-label" for="blinkDelaySlider">
+              <code>delay()</code> Half-Period: <strong id="blinkDelayLabel">1000 ms</strong>
+            </label>
+            <input type="range" id="blinkDelaySlider" min="150" max="1500" step="50" value="1000" />
+          </div>
+
+          <div class="metric-grid">
+            <div class="metric-box">
+              <span>PB0 (LD1 Green)</span>
+              <strong id="blinkStatePb0">LOW</strong>
+            </div>
+            <div class="metric-box">
+              <span>PB7 (LD2 Blue)</span>
+              <strong id="blinkStatePb7">LOW</strong>
+            </div>
+            <div class="metric-box">
+              <span>PB14 (LD3 Red)</span>
+              <strong id="blinkStatePb14">LOW</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Part 2: Debounce Controls -->
+        <div class="control-box hidden" id="ctrl-debounce">
+          <div class="control-row" style="justify-content: space-between;">
+            <div class="pill-group" role="group" aria-label="Debounce Mode">
+              <button type="button" class="pill-chip active" data-debounce-mode="base">
+                Base: Toggle PB0
+              </button>
+              <button type="button" class="pill-chip" data-debounce-mode="task">
+                Task: Cycle PB0 → PB7 → PB14
+              </button>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="debouncePressBtn">
+              Press B1 (PC13)
+            </button>
+          </div>
+
+          <div class="control-row" style="justify-content: space-between;">
+            <label class="control-label" for="duinoDebounceSlider">
+              <code>debounceDelay</code>: <strong id="duinoDebounceLabel">50 ms</strong>
+            </label>
+            <input type="range" id="duinoDebounceSlider" min="0" max="200" step="10" value="50" />
+          </div>
+
+          <label class="check-item">
+            <input type="checkbox" id="duinoBounceCheck" checked />
+            <span>Inject contact bounce (fires 3 edges 15 ms apart per press)</span>
+          </label>
+
+          <div class="metric-grid">
+            <div class="metric-box">
+              <span>Active LED Stage</span>
+              <strong id="debounceStageReadout">OFF</strong>
+            </div>
+            <div class="metric-box">
+              <span>Valid Presses</span>
+              <strong id="debounceValidCount">0</strong>
+            </div>
+            <div class="metric-box">
+              <span>Bounces Filtered</span>
+              <strong id="debounceNoiseCount">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Part 3: PWM Fading Controls -->
+        <div class="control-box hidden" id="ctrl-fading">
+          <div class="control-row" style="justify-content: space-between;">
+            <div class="pill-group" role="group" aria-label="PWM Fade Mode">
+              <button type="button" class="pill-chip active" data-fade-mode="base">
+                Base: Fade PB0
+              </button>
+              <button type="button" class="pill-chip" data-fade-mode="task">
+                Task: Alternate PB0 &amp; PB7
+              </button>
+            </div>
+            <button type="button" class="btn btn-teal btn-sm" id="fadeToggleBtn">Pause Fade</button>
+          </div>
+
+          <div class="control-row" style="justify-content: space-between;">
+            <label class="control-label" for="fadeSpeedSlider">
+              Fade Step Speed: <strong id="fadeSpeedLabel">5 / 30 ms</strong>
+            </label>
+            <input type="range" id="fadeSpeedSlider" min="2" max="15" step="1" value="5" />
+          </div>
+
+          <div class="pwm-bars">
+            <div class="pwm-row">
+              <div class="pwm-row-head">
+                <span>PB0 (LD1 Green) — <code>analogWrite(PB0, fadeValue)</code></span>
+                <strong id="pwmPb0Text">0 / 255 (0%)</strong>
+              </div>
+              <div class="pwm-track"><div class="pwm-fill-green" id="pwmPb0Bar"></div></div>
+            </div>
+
+            <div class="pwm-row">
+              <div class="pwm-row-head">
+                <span>PB7 (LD2 Blue) — <code>analogWrite(PB7, 255 - fadeValue)</code></span>
+                <strong id="pwmPb7Text">0 / 255 (0%)</strong>
+              </div>
+              <div class="pwm-track"><div class="pwm-fill-blue" id="pwmPb7Bar"></div></div>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.35rem;">
+              Live PWM Square Wave (Duty Cycle Visualization — Green: PB0, Blue: PB7)
+            </div>
+            <canvas class="wave-canvas" id="pwmCanvas" width="600" height="115"></canvas>
+          </div>
+        </div>
+
+        <!-- Part 4: Analog Calibration Controls -->
+        <div class="control-box hidden" id="ctrl-calib">
+          <div class="control-row" style="justify-content: space-between;">
+            <div class="pill-group" role="group" aria-label="Calibration Stop Mode">
+              <button type="button" class="pill-chip active" data-calib-mode="base">
+                Base: 10-Second Window
+              </button>
+              <button type="button" class="pill-chip" data-calib-mode="task">
+                Task: Until PC13 Button Press
+              </button>
+            </div>
+            <span class="calib-badge" id="calibPhaseBadge">Idle</span>
+          </div>
+
+          <div class="pot-wrap">
+            <div class="control-row" style="justify-content: space-between;">
+              <label class="control-label" for="potSlider">
+                Potentiometer on <code>A0</code> (10-bit ADC):
+              </label>
+              <span style="font-family: var(--font-mono); color: var(--accent-teal); font-weight: 700;">
+                <span id="potRawVal">512</span> / 1023 (<span id="potVoltVal">1.65</span> V)
+              </span>
+            </div>
+            <input type="range" class="pot-slider" id="potSlider" min="0" max="1023" value="512" />
+            <div class="control-row" style="justify-content: space-between;">
+              <button type="button" class="btn btn-teal btn-sm" id="startCalibBtn">
+                Start Calibration
+              </button>
+              <button type="button" class="btn btn-primary btn-sm hidden" id="stopCalibBtn">
+                Press B1 (PC13) to Finish Calibration
+              </button>
+              <span style="font-family: var(--font-mono); font-size: 0.84rem; color: var(--text-muted);" id="calibTimerText">
+                Click Start Calibration, then drag the knob!
+              </span>
+            </div>
+          </div>
+
+          <div class="metric-grid">
+            <div class="metric-box">
+              <span><code>sensorMin</code></span>
+              <strong id="calibMinVal">1023</strong>
+            </div>
+            <div class="metric-box">
+              <span><code>sensorMax</code></span>
+              <strong id="calibMaxVal">0</strong>
+            </div>
+            <div class="metric-box">
+              <span>Mapped <code>PB0</code> PWM</span>
+              <strong id="calibPwmVal">0 / 255</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Serial Monitor (115200 baud) -->
+        <div class="terminal-window">
+          <div class="terminal-topbar">
+            <span class="term-status">
+              <span class="term-dot" aria-hidden="true"></span>
+              Arduino Serial Monitor · 115200 baud
+            </span>
+            <span id="serialModeTag">Part 1: Simple Blink</span>
+          </div>
+          <div class="terminal-log" id="duinoSerialLog" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- Right: Virtual Nucleo-F767ZI + Progress Sync + Concept + Pin Map -->
+      <div class="bench-stack">
+        <div class="card">
+          <div id="duinoVirtualBoard"></div>
+        </div>
+
+        <div class="task-complete-bar">
+          <label class="check-item">
+            <input type="checkbox" id="currentPartCheck" />
+            <span id="currentPartCheckLabel">Mark Part 1 done on Lab Hub</span>
+          </label>
+          <a href="./index.html#experiments" class="btn btn-outline btn-sm">View Hub Progress</a>
+        </div>
+
+        <div class="card">
+          <h2 style="font-size: var(--text-lg); margin-bottom: 0.6rem;">What the Silicon Is Doing</h2>
+          <p id="conceptExplain" style="font-size: var(--text-sm); color: var(--text-secondary);"></p>
+        </div>
+
+        <div class="card">
+          <h2 style="font-size: var(--text-lg); margin-bottom: 0.5rem;">Arduino IDE Upload Checklist</h2>
+          <ul style="padding-left: 1.2rem; color: var(--text-secondary); font-size: var(--text-sm); display: grid; gap: 0.4rem;">
+            <li><strong>Board:</strong> <code>Tools → Board → STM32 Boards → Nucleo-144</code></li>
+            <li><strong>Board Part Number:</strong> Must be set to <code>Nucleo-F767ZI</code> before clicking Upload.</li>
+            <li><strong>Built-in Pins:</strong> <code>LED_BUILTIN = PB0</code>, <code>PB7</code> (Blue), <code>PB14</code> (Red), <code>PC13</code> (User Button), <code>A0</code> (Analog Potentiometer).</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sketch Viewer (Base Example vs Modified Lab Task) -->
+    <section class="section">
+      <div class="card">
+        <div class="code-viewer-head">
+          <div>
+            <h2 style="font-size: var(--text-xl);">Arduino Sketch (<code>.ino</code>)</h2>
+            <p style="font-size: var(--text-sm); color: var(--text-secondary);">
+              Toggle between the <strong>Base Example</strong> and the <strong>Modified Lab Task</strong> requested in Chapter 6.
+            </p>
+          </div>
+          <div class="pill-group" role="group" aria-label="Sketch Variant">
+            <button type="button" class="pill-chip active" data-sketch-view="base">Base Example</button>
+            <button type="button" class="pill-chip" data-sketch-view="task">Modified Lab Task</button>
+          </div>
+        </div>
+        <div class="code-parts" id="sketchContainer"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      STM32 LabBench · Chapter 6: GPIO using STM32Duino (Nucleo-144 F767ZI)
+    </div>
+  </footer>
+
+  <script src="./js/nav.js"></script>
+  <script src="./js/nucleo-board.js"></script>
+  <script src="./js/gpio-arduino.js"></script>
+</body>
+</html>
