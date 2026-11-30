@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ch 3: UART Serial Lab — STM32 LabBench</title>
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/main.css" />
+  <link rel="stylesheet" href="./css/board.css" />
+  <link rel="stylesheet" href="./css/lab.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand" href="./index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        STM32 LabBench
+      </a>
+
+      <button class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="primaryNav">
+        Menu
+      </button>
+
+      <nav>
+        <ul class="nav-links" id="primaryNav">
+          <li><a href="./index.html" data-page="index.html">Lab Hub</a></li>
+          <li><a href="./uart.html" data-page="uart.html">Ch 3: UART</a></li>
+          <li><a href="./gpio-hal.html" data-page="gpio-hal.html">Ch 4: HAL GPIO</a></li>
+          <li><a href="./gpio-arduino.html" data-page="gpio-arduino.html">Ch 6: Duino GPIO</a></li>
+          <li><a href="./sensors.html" data-page="sensors.html">Ch 7–9: Sensors</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Page Header -->
+    <section class="lab-header">
+      <span class="eyebrow">Chapter 3 · STM32CubeIDE + STM32 HAL · USART3 (PD8 TX / PD9 RX)</span>
+      <h1>UART Serial Communication Bench</h1>
+      <p>
+        Simulate all four Chapter 3 tasks on the virtual <strong>Nucleo-F767ZI</strong> at
+        <code>9600 8N1</code>. Watch how polling stalls the CPU until <code>rxBuffer</code> fills,
+        why <code>TIM7</code> uses <code>PSC = 48000-1</code> and <code>ARR = 2000-1</code>,
+        and how <code>HAL_UART_Receive_IT</code> frees up <code>main()</code>.
+      </p>
+    </section>
+
+    <!-- Built-in Instructions -->
+    <div class="guide-banner">
+      <strong>How to run this bench:</strong> Pick one of the 4 tasks below. Watch the
+      <strong>CPU badge</strong> on the virtual Nucleo board change between
+      <code>CPU: main() Free</code>, <code>BLOCKED</code>, and <code>IRQ</code> while you send text
+      or start <code>TIM7</code>. Scroll down to copy the exact CubeIDE code in Single or Parts view.
+    </div>
+
+    <!-- Task Switcher -->
+    <div class="task-bar">
+      <div class="pill-group" role="tablist" aria-label="UART Lab Tasks">
+        <button class="pill-chip active" role="tab" aria-selected="true" data-uart-task="tx">
+          Task 1: Hello World TX
+        </button>
+        <button class="pill-chip" role="tab" aria-selected="false" data-uart-task="loopback">
+          Task 2: Polling Loopback
+        </button>
+        <button class="pill-chip" role="tab" aria-selected="false" data-uart-task="timer">
+          Task 3: TIM7 1s Stream
+        </button>
+        <button class="pill-chip" role="tab" aria-selected="false" data-uart-task="irq">
+          Task 4: Interrupt UART (IT)
+        </button>
+      </div>
+
+      <button type="button" class="btn btn-outline btn-sm" id="clearTerminalBtn">
+        Clear Console
+      </button>
+    </div>
+
+    <!-- Interactive Bench Grid -->
+    <section class="bench-grid">
+      <!-- Left: Serial Console + Task-Specific Controls + Bit Frame -->
+      <div class="bench-stack">
+        <!-- Serial Terminal -->
+        <div class="terminal-window">
+          <div class="terminal-topbar">
+            <span class="term-status">
+              <span class="term-dot" aria-hidden="true"></span>
+              USART3 · ST-LINK VCP · 9600 8N1
+            </span>
+            <span id="activeTaskTag">Task 1: Simple Transmit</span>
+          </div>
+
+          <div class="terminal-log" id="terminalLog" aria-live="polite"></div>
+
+          <div class="terminal-input-row">
+            <input
+              type="text"
+              class="text-input"
+              id="serialInput"
+              placeholder='Type here (e.g., STM32) and click Send...'
+              autocomplete="off"
+            />
+            <button type="button" class="btn btn-primary btn-sm" id="sendSerialBtn">
+              Send to RX (PD9)
+            </button>
+            <button type="button" class="btn btn-teal btn-sm" id="runTaskBtn">
+              Boot / Run MCU
+            </button>
+          </div>
+        </div>
+
+        <!-- Task 1 Controls -->
+        <div class="control-box" id="ctrl-tx">
+          <div class="control-row">
+            <span class="control-label">Transmit String (<code>USER CODE BEGIN 2</code>):</span>
+            <input type="text" class="text-input" id="txCustomMsg" value="Hello, UART!" />
+          </div>
+          <p style="font-size: var(--text-sm); color: var(--text-secondary);">
+            Because this runs once in <code>USER CODE BEGIN 2</code> (before <code>while (1)</code>),
+            clicking <strong>Boot / Run MCU</strong> or <strong>B2 RESET</strong> transmits the string once.
+            <code>sizeof(msg) - 1</code> strips the trailing C null terminator <code>\0</code>.
+          </p>
+        </div>
+
+        <!-- Task 2 Controls (Polling Loopback) -->
+        <div class="control-box hidden" id="ctrl-loopback">
+          <div class="control-row" style="justify-content: space-between;">
+            <label class="control-label" for="loopbackBufSize">
+              <code>rxBuffer</code> Size (bytes): <strong id="loopbackBufLabel">5</strong>
+            </label>
+            <input type="range" id="loopbackBufSize" min="1" max="10" value="5" />
+          </div>
+          <div class="buffer-slots" id="loopbackBufferSlots"></div>
+          <p style="font-size: var(--text-sm); color: var(--text-secondary);">
+            <strong>Try typing only 3 characters (like <code>STM</code>):</strong> Notice the CPU stays
+            <strong style="color: #ffb8bf;">BLOCKED</strong> inside <code>HAL_UART_Receive(..., 5, HAL_MAX_DELAY)</code>
+            with zero output until 2 more bytes arrive to complete the 5-byte buffer!
+          </p>
+        </div>
+
+        <!-- Task 3 Controls (TIM7 Timer Interrupt) -->
+        <div class="control-box hidden" id="ctrl-timer">
+          <div class="control-row" style="justify-content: space-between;">
+            <div class="control-row">
+              <label class="control-label" for="pscInput">PSC + 1:</label>
+              <input type="number" class="num-input" id="pscInput" min="1000" max="65536" step="1000" value="48000" />
+              <label class="control-label" for="arrInput">ARR + 1:</label>
+              <input type="number" class="num-input" id="arrInput" min="200" max="10000" step="200" value="2000" />
+            </div>
+            <div class="control-row">
+              <button type="button" class="btn btn-teal btn-sm" id="toggleTim7Btn">Start TIM7 IT</button>
+              <button type="button" class="btn btn-outline btn-sm" id="resetTim7ParamsBtn">Lab Default (1s)</button>
+            </div>
+          </div>
+
+          <div class="metric-grid">
+            <div class="metric-box">
+              <span>APB1 Timer Clock</span>
+              <strong>96 MHz</strong>
+            </div>
+            <div class="metric-box">
+              <span>Interrupt Period</span>
+              <strong id="tim7PeriodReadout">1.000 s</strong>
+            </div>
+            <div class="metric-box">
+              <span><code>counter</code> Value</span>
+              <strong id="tim7CounterReadout">0</strong>
+            </div>
+          </div>
+
+          <p style="font-size: var(--text-sm); color: var(--text-secondary);">
+            Formula: <code>Period = ((PSC + 1) × (ARR + 1)) / 96,000,000</code>.
+            With lab values <code>48000-1</code> and <code>2000-1</code>, TIM7 overflows every <strong>1.000 s</strong>
+            and triggers <code>HAL_TIM_PeriodElapsedCallback()</code> while <code>while (1)</code> stays completely free.
+          </p>
+        </div>
+
+        <!-- Task 4 Controls (Interrupt UART) -->
+        <div class="control-box hidden" id="ctrl-irq">
+          <div class="control-row" style="justify-content: space-between;">
+            <label class="control-label" for="irqBufSize">
+              <code>rxBuffer</code> Size (bytes): <strong id="irqBufLabel">1</strong>
+            </label>
+            <input type="range" id="irqBufSize" min="1" max="5" value="1" />
+          </div>
+          <label class="check-item">
+            <input type="checkbox" id="rearmToggle" checked />
+            <span>Re-arm <code>HAL_UART_Receive_IT()</code> inside callback (uncheck to see what breaks if you forget!)</span>
+          </label>
+          <div class="buffer-slots" id="irqBufferSlots"></div>
+          <p style="font-size: var(--text-sm); color: var(--text-secondary);">
+            Unlike Task 2, the CPU stays <strong>free</strong> while waiting for bytes. Each byte triggers
+            the NVIC USART3 interrupt, jumps into <code>HAL_UART_RxCpltCallback()</code>, echoes instantly,
+            and re-arms reception.
+          </p>
+        </div>
+
+        <!-- 8N1 Bit-Frame Visualizer -->
+        <div class="card">
+          <div class="section-header" style="margin-bottom: 0.9rem;">
+            <div>
+              <h2 style="font-size: var(--text-lg);">Live 8N1 Serial Frame Inspector</h2>
+              <p style="font-size: var(--text-sm);">
+                UART sends bytes <strong>LSB first</strong> with 1 Start bit (LOW), 8 Data bits, No parity, 1 Stop bit (HIGH).
+              </p>
+            </div>
+            <div class="control-row">
+              <label class="control-label" for="inspectCharInput">Inspect Char:</label>
+              <input type="text" class="num-input" id="inspectCharInput" maxlength="1" value="H" style="width: 64px; text-align: center;" />
+            </div>
+          </div>
+
+          <div class="frame-track" id="uartFrameTrack"></div>
+
+          <div class="frame-meta" id="uartFrameMeta" style="margin-top: 0.75rem;">
+            <span>Char: <strong id="metaChar">'H'</strong></span>
+            <span>ASCII: <strong id="metaDec">72</strong></span>
+            <span>Hex: <strong id="metaHex">0x48</strong></span>
+            <span>Bit Time @ 9600: <strong>104.17 µs</strong></span>
+            <span>10-bit Frame: <strong>1.04 ms</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Virtual Nucleo-F767ZI + Progress Sync + Concept Card -->
+      <div class="bench-stack">
+        <div class="card">
+          <div id="uartVirtualBoard"></div>
+        </div>
+
+        <!-- Synced Task Completion Box -->
+        <div class="task-complete-bar">
+          <label class="check-item">
+            <input type="checkbox" id="currentTaskCheck" />
+            <span id="currentTaskCheckLabel">Mark Task 1 as completed on Lab Hub</span>
+          </label>
+          <a href="./index.html#experiments" class="btn btn-outline btn-sm">View Hub Progress</a>
+        </div>
+
+        <!-- What's Happening Under the Hood -->
+        <div class="card">
+          <h2 style="font-size: var(--text-lg); margin-bottom: 0.65rem;">What the Silicon Is Doing</h2>
+          <p id="conceptExplain" style="font-size: var(--text-sm); color: var(--text-secondary);"></p>
+        </div>
+
+        <!-- CubeMX .ioc Quick Settings -->
+        <div class="card">
+          <h2 style="font-size: var(--text-lg); margin-bottom: 0.65rem;">CubeMX <code>.ioc</code> Settings (Ch 3)</h2>
+          <ul style="padding-left: 1.2rem; color: var(--text-secondary); font-size: var(--text-sm); display: grid; gap: 0.4rem;">
+            <li><strong>Connectivity → USART3:</strong> Mode = <code>Asynchronous</code> (<code>PD8</code> TX, <code>PD9</code> RX).</li>
+            <li><strong>Parameter Settings:</strong> Baud = <code>9600</code>, Word = <code>8 Bits</code>, Parity = <code>None</code>, Stop = <code>1</code>.</li>
+            <li><strong>Task 3 Only:</strong> Enable <code>TIM7</code> → PSC <code>48000-1</code>, Up, ARR <code>2000-1</code>, enable <strong>TIM7 global interrupt</strong> in NVIC.</li>
+            <li><strong>Task 4 Only:</strong> Enable <strong>USART3 global interrupt</strong> under USART3 → NVIC Settings.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Single View / Parts View Code Explorer -->
+    <section class="section">
+      <div class="card">
+        <div class="code-viewer-head">
+          <div>
+            <h2 style="font-size: var(--text-xl);">Lab Manual C Code (<code>Core/Src/main.c</code>)</h2>
+            <p style="font-size: var(--text-sm); color: var(--text-secondary);">
+              Toggle between <strong>Single View</strong> (overall flow) and <strong>Parts View</strong> (paste straight into each <code>USER CODE</code> slot).
+            </p>
+          </div>
+          <div class="pill-group" role="group" aria-label="Code View Mode">
+            <button type="button" class="pill-chip active" data-code-view="single">Single View</button>
+            <button type="button" class="pill-chip" data-code-view="parts">Parts View</button>
+          </div>
+        </div>
+
+        <div class="code-parts" id="codeContainer"></div>
+      </div>
+    </section>
+
+    <!-- Key HAL Functions Reference -->
+    <section class="section" style="padding-top: 0;">
+      <div class="card">
+        <h2 style="font-size: var(--text-xl); margin-bottom: 0.4rem;">Key HAL Functions Used in Chapter 3</h2>
+        <p style="font-size: var(--text-sm); color: var(--text-secondary);">
+          Quick breakdown of why each function exists (reference: UM1850).
+        </p>
+
+        <div class="table-scroll">
+          <table class="ref-table">
+            <thead>
+              <tr>
+                <th>HAL Function</th>
+                <th>Blocking?</th>
+                <th>What It Actually Does</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>HAL_UART_Transmit(&amp;huart3, data, len, timeout)</code></td>
+                <td>Yes (Polling)</td>
+                <td>Waits in a loop checking TXE/TC hardware flags until every byte shifts out of PD8.</td>
+              </tr>
+              <tr>
+                <td><code>HAL_UART_Receive(&amp;huart3, buf, len, timeout)</code></td>
+                <td>Yes (Polling)</td>
+                <td>Stalls the CPU checking RXNE until exact <code>len</code> bytes arrive on PD9 or timeout expires.</td>
+              </tr>
+              <tr>
+                <td><code>HAL_UART_Receive_IT(&amp;huart3, buf, len)</code></td>
+                <td>No (Interrupt)</td>
+                <td>Arms USART3 RX interrupt and returns immediately; NVIC fires callback once <code>len</code> bytes arrive.</td>
+              </tr>
+              <tr>
+                <td><code>HAL_TIM_Base_Start_IT(&amp;htim7)</code></td>
+                <td>No (Interrupt)</td>
+                <td>Starts TIM7 counting up on the APB1 clock and enables overflow interrupts.</td>
+              </tr>
+              <tr>
+                <td><code>HAL_TIM_PeriodElapsedCallback(htim)</code></td>
+                <td>ISR Callback</td>
+                <td>Called by the TIM7 interrupt handler every time the counter wraps past ARR.</td>
+              </tr>
+              <tr>
+                <td><code>HAL_UART_RxCpltCallback(huart)</code></td>
+                <td>ISR Callback</td>
+                <td>Called when <code>HAL_UART_Receive_IT</code> finishes filling its buffer; must re-arm IT to keep receiving.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      STM32 LabBench · Chapter 3: UART Serial Communication (Nucleo-144 F767ZI)
+    </div>
+  </footer>
+
+  <script src="./js/nav.js"></script>
+  <script src="./js/nucleo-board.js"></script>
+  <script src="./js/uart.js"></script>
+</body>
+</html>
