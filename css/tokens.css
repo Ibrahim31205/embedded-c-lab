@@ -1,0 +1,45 @@
+/* css/tokens.css
+   Dark-first palette: deep black base, bluish-purple accents,
+   forest-green/teal active states, crimson hardware alerts, crisp white text. */
+
+:root {
+  /* Core Surfaces */
+  --bg-base: #090b10;
+  --bg-surface: #121522;
+  --bg-elevated: #1a1f33;
+  --border-subtle: #28304d;
+  --border-strong: #3d4873;
+
+  /* Text */
+  --text-primary: #f5f7ff;
+  --text-secondary: #c2cae0;
+  --text-muted: #8b95b5;
+
+  /* Brand & Hardware Accents */
+  --accent-indigo: #635bff;       /* Primary bluish-purple */
+  --accent-indigo-hover: #7c75ff;
+  --accent-indigo-soft: rgba(99, 91, 255, 0.16);
+
+  --accent-forest: #0f5c43;       /* Dark forest-green */
+  --accent-teal: #18b89a;         /* Active bus / completed */
+  --accent-teal-soft: rgba(24, 184, 154, 0.14);
+
+  --accent-red: #e63946;          /* Interrupt / alert / VCC / reset */
+  --accent-red-soft: rgba(230, 57, 70, 0.15);
+
+  /* Typography */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+
+  --text-sm: 0.95rem;
+  --text-base: 1.08rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.55rem;
+  --text-2xl: clamp(1.9rem, 3.5vw, 2.7rem);
+
+  /* Radii & Spacing */
+  --radius-card: 18px;
+  --radius-pill: 9999px;          /* Cylindrical / pill buttons */
+  --max-width: 1140px;
+  --transition: 0.2s ease;
+}
