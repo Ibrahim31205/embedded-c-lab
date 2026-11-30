@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ch 7–9: Sensor Interfacing Lab — STM32 LabBench</title>
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/main.css" />
+  <link rel="stylesheet" href="./css/board.css" />
+  <link rel="stylesheet" href="./css/lab.css" />
+  <style>
+    /* Page-specific styles for Ultrasonic Timing, I2C Byte Decoder & Serial Plotter */
+    .pulse-box {
+      background: var(--bg-base);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 0.95rem;
+      display: grid;
+      gap: 0.7rem;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+    }
+
+    .pulse-lane {
+      display: grid;
+      grid-template-columns: 95px 1fr 75px;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .pulse-track {
+      height: 16px;
+      background: #0d111e;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .pulse-trig-bar {
+      height: 100%;
+      width: 6%;
+      background: var(--accent-indigo-hover);
+      border-radius: var(--radius-pill);
+    }
+
+    .pulse-echo-bar {
+      height: 100%;
+      width: 25%;
+      background: linear-gradient(90deg, var(--accent-forest), var(--accent-teal));
+      border-radius: var(--radius-pill);
+      transition: width 0.1s ease;
+    }
+
+    .i2c-packet-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.6rem;
+    }
+
+    .pkt-cell {
+      background: var(--bg-base);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 0.65rem 0.75rem;
+      font-family: var(--font-mono);
+      text-align: center;
+    }
+
+    .pkt-cell.pkt-addr {
+      border-color: var(--accent-indigo);
+      background: var(--accent-indigo-soft);
+    }
+
+    .pkt-cell.pkt-data {
+      border-color: var(--accent-teal);
+      background: var(--accent-teal-soft);
+    }
+
+    .pkt-tag {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .pkt-hex {
+      display: block;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0.1rem 0;
+    }
+
+    .pkt-bin {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+
+    .plotter-canvas {
+      width: 100%;
+      height: 165px;
+      background: #06080d;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      display: block;
+    }
+
+    .plotter-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.9rem;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 0.35rem;
+    }
+
+    @media (max-width: 720px) {
+      .i2c-packet-row {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .pulse-lane {
+        grid-template-columns: 75px 1fr 65px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand" href="./index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        STM32 LabBench
+      </a>
+
+      <button class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="primaryNav">
+        Menu
+      </button>
+
+      <nav>
+        <ul class="nav-links" id="primaryNav">
+          <li><a href="./index.html" data-page="index.html">Lab Hub</a></li>
+          <li><a href="./uart.html" data-page="uart.html">Ch 3: UART</a></li>
+          <li><a href="./gpio-hal.html" data-page="gpio-hal.html">Ch 4: HAL GPIO</a></li>
+          <li><a href="./gpio-arduino.html" data-page="gpio-arduino.html">Ch 6: Duino GPIO</a></li>
+          <li><a href="./sensors.html" data-page="sensors.html">Ch 7–9: Sensors</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Page Header -->
+    <section class="lab-header">
+      <span class="eyebrow">Chapters 7, 8 &amp; 9 · Arduino IDE v2 + STM32Duino · Nucleo-144 F767ZI</span>
+      <h1>Sensor Interfacing: Ultrasonic &amp; I²C Bus Lab</h1>
+      <p>
+        Simulate all three external sensor modules from the lab manual—watching the active Zio header
+        pins highlight on the virtual <strong>Nucleo-F767ZI</strong>, decoding raw <code>Wire.h</code>
+        I²C register bytes, and plotting 6-axis IMU streams live.
+      </p>
+    </section>
+
+    <!-- Built-in Instructions -->
+    <div class="guide-banner">
+      <strong>How to test each sensor:</strong> Pick <strong>Ch 7 (HC-SR04)</strong>,
+      <strong>Ch 8 (MCP9808)</strong>, or <strong>Ch 9 (MPU-6050)</strong> below, then switch
+      between the tasks inside each chapter. In <strong>Ch 7 Task 3</strong>, move the obstacle
+      slider to set min/max bounds and press <code>B1 USER (PC13)</code> to lock calibration and drive
+      <code>PB0</code> PWM brightness.
+    </div>
+
+    <!-- Chapter Switcher -->
+    <div class="task-bar">
+      <div class="pill-group" role="tablist" aria-label="Sensor Chapters">
+        <button class="pill-chip active" role="tab" aria-selected="true" data-sensor-tab="hcsr04">
+          Ch 7: HC-SR04 Ultrasonic
+        </button>
+        <button class="pill-chip" role="tab" aria-selected="false" data-sensor-tab="mcp9808">
+          Ch 8: MCP9808 I²C Temp
+        </button>
+        <button class="pill-chip" role="tab" aria-selected="false" data-sensor-tab="mpu6050">
+          Ch 9: MPU-6050 Accel + Gyro
+        </button>
+      </div>
+
+      <button type="button" class="btn btn-outline btn-sm" id="clearSensorLogBtn">
+        Clear Serial Monitor
+      </button>
+    </div>
+
+    <!-- Main Bench Grid -->
+    <section class="bench-grid">
+      <!-- Left: Sensor Controls + Protocol Visualizer + Serial Monitor -->
+      <div class="bench-stack">
+        <!-- =============================================================== -->
+        <!-- CHAPTER 7: HC-SR04 ULTRASONIC                                   -->
+        <!-- =============================================================== -->
+        <div class="control-box" id="panel-hcsr04">
+          <div class="control-row" style="justify-content: space-between;">
+            <div class="pill-group" role="group" aria-label="HC-SR04 Tasks">
+              <button type="button" class="pill-chip active" data-us-task="t1">
+                Task 1: Single Shot
+              </button>
+              <button type="button" class="pill-chip" data-us-task="t2">
+                Task 2: 10-Sample Avg
+              </button>
+              <button type="button" class="pill-chip" data-us-task="t3">
+                Task 3: Calibrate + PB0 PWM
+              </button>
+            </div>
+          </div>
+
+          <div class="control-row" style="justify-content: space-between;">
+            <label class="control-label" for="distSlider">
+              Target Obstacle Distance: <strong id="distTargetLabel">25.0 cm</strong>
+            </label>
+            <input type="range" id="distSlider" min="3" max="150" step="0.5" value="25" />
+          </div>
+
+          <label class="check-item">
+            <input type="checkbox" id="usNoiseToggle" checked />
+            <span>Inject realistic echo jitter (±1.2 cm) to compare Task 1 vs. Task 2 smoothing</span>
+          </label>
+
+          <!-- Task 3 Calibration Controls -->
+          <div class="control-row hidden" id="usCalibBar" style="justify-content: space-between; background: var(--bg-base); padding: 0.75rem 0.95rem; border-radius: 12px; border: 1px solid var(--border-strong);">
+            <span style="font-family: var(--font-mono); font-size: 0.84rem; color: var(--text-secondary);" id="usCalibStatus">
+              Calibrating... Sweep distance, then press B1 (PC13)
+            </span>
+            <div class="control-row">
+              <button type="button" class="btn btn-primary btn-sm" id="usFinishCalibBtn">
+                Press B1 (PC13)
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" id="usResetCalibBtn">
+                Re-Calibrate
+              </button>
+            </div>
+          </div>
+
+          <!-- TRIG / ECHO Pulse Timing Diagram -->
+          <div class="pulse-box">
+            <div class="pulse-lane">
+              <span style="color: #bcb7ff;">TRIG (D12)</span>
+              <div class="pulse-track"><div class="pulse-trig-bar"></div></div>
+              <span>10 µs</span>
+            </div>
+            <div class="pulse-lane">
+              <span style="color: var(--accent-teal);">ECHO (D13)</span>
+              <div class="pulse-track"><div class="pulse-echo-bar" id="echoPulseBar"></div></div>
+              <span id="echoDurationLabel">1458 µs</span>
+            </div>
+          </div>
+
+          <div class="metric-grid">
+            <div class="metric-box">
+              <span><code>pulseIn(D13, HIGH)</code></span>
+              <strong id="usUsReadout">1458 µs</strong>
+            </div>
+            <div class="metric-box">
+              <span>Computed Distance</span>
+              <strong id="usCmReadout">25.00 cm</strong>
+            </div>
+            <div class="metric-box">
+              <span>Task 3 <code>PB0</code> PWM</span>
+              <strong id="usPwmReadout">N/A (Task 3)</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- CHAPTER 8: MCP9808 I2C TEMPERATURE                              -->
+        <!-- =============================================================== -->
+        <div class="control-box hidden" id="panel-mcp9808">
+          <div class="control-row" style="justify-content: space-between;">
+            <div class="pill-group" role="group" aria-label="MCP9808 Tasks">
+              <button type="button" class="pill-chip active" data-temp-task="t1">
+                Task 1: Seeed_MCP9808 Lib
+              </button>
+              <button type="button" class="pill-chip" data-temp-task="t2">
+                Task 2: Direct Wire.h (0x18)
+              </button>
+            </div>
+
+            <div class="control-row">
+              <label class="control-label" for="mcpResSelect">Reg <code>0x08</code>:</label>
+              <select class="select-input" id="mcpResSelect" style="padding: 0.4rem 0.75rem; font-size: 0.84rem;">
+                <option value="0x03" selected>0x03 (0.0625°C)</option>
+                <option value="0x02">0x02 (0.125°C)</option>
+                <option value="0x01">0x01 (0.25°C)</option>
+                <option value="0x00">0x00 (0.5°C)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="control-row" style="justify-content: space-between;">
+            <label class="control-label" for="tempSlider">
+              Ambient Temperature (try negative too!): <strong id="tempTargetLabel">26.50 °C</strong>
+            </label>
+            <input type="range" id="tempSlider" min="-25" max="85" step="0.25" value="26.5" />
+          </div>
+
+          <!-- Live I2C Register 0x05 Transaction Decoder -->
+          <div>
+            <div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.45rem;">
+              I²C Bus Transaction (D14/SDA &amp; D15/SCL) — Ambient Temp Register <code>0x05</code>
+            </div>
+            <div class="i2c-packet-row">
+              <div class="pkt-cell pkt-addr">
+                <span class="pkt-tag">7-Bit Address</span>
+                <span class="pkt-hex">0x18</span>
+                <span class="pkt-bin">0011000</span>
+              </div>
+              <div class="pkt-cell">
+                <span class="pkt-tag">Pointer Reg</span>
+                <span class="pkt-hex">0x05</span>
+                <span class="pkt-bin">T_AMBIENT</span>
+              </div>
+              <div class="pkt-cell pkt-data">
+                <span class="pkt-tag">Byte 1 (MSB)</span>
+                <span class="pkt-hex" id="mcpMsbHex">0x01</span>
+                <span class="pkt-bin" id="mcpMsbBin">00000001</span>
+              </div>
+              <div class="pkt-cell pkt-data">
+                <span class="pkt-tag">Byte 2 (LSB)</span>
+                <span class="pkt-hex" id="mcpLsbHex">0xA8</span>
+                <span class="pkt-bin" id="mcpLsbBin">10101000</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="metric-grid">
+            <div class="metric-box">
+              <span>Sign Bit (<code>msb &amp; 0x10</code>)</span>
+              <strong id="mcpSignReadout">0 (Positive)</strong>
+            </div>
+            <div class="metric-box">
+              <span><code>rawTemp &amp; 0x0FFF</code></span>
+              <strong id="mcpRawReadout">424 (0x01A8)</strong>
+            </div>
+            <div class="metric-box">
+              <span>Celsius / Fahrenheit</span>
+              <strong id="mcpOutputReadout">26.50°C / 79.7°F</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- CHAPTER 9: MPU-6050 ACCELEROMETER & GYROSCOPE                   -->
+        <!-- =============================================================== -->
+        <div class="control-box hidden" id="panel-mpu6050">
+          <div class="control-row" style="justify-content: space-between;">
+            <div class="pill-group" role="group" aria-label="MPU-6050 Tasks">
+              <button type="button" class="pill-chip active" data-imu-task="t1">
+                Task 1: Raw getMotion6()
+              </button>
+              <button type="button" class="pill-chip" data-imu-task="t2">
+                Task 2: 20-Sample Average
+              </button>
+            </div>
+
+            <label class="check-item">
+              <input type="checkbox" id="imuNoiseToggle" checked />
+              <span>Sensor vibration noise</span>
+            </label>
+          </div>
+
+          <div class="card-grid-3" style="gap: 0.75rem;">
+            <div>
+              <label class="control-label" for="pitchSlider" style="font-size: 0.85rem;">
+                Pitch (X): <strong id="pitchVal">0°</strong>
+              </label>
+              <input type="range" id="pitchSlider" min="-90" max="90" value="0" style="width: 100%;" />
+            </div>
+            <div>
+              <label class="control-label" for="rollSlider" style="font-size: 0.85rem;">
+                Roll (Y): <strong id="rollVal">0°</strong>
+              </label>
+              <input type="range" id="rollSlider" min="-90" max="90" value="0" style="width: 100%;" />
+            </div>
+            <div>
+              <label class="control-label" for="yawRateSlider" style="font-size: 0.85rem;">
+                Yaw Spin (Gz): <strong id="yawRateVal">0 °/s</strong>
+              </label>
+              <input type="range" id="yawRateSlider" min="-180" max="180" value="0" style="width: 100%;" />
+            </div>
+          </div>
+
+          <!-- Live Arduino Serial Plotter -->
+          <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+              <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted);">
+                Arduino Serial Plotter (<code>115200 baud</code> — ±2g full scale = ±16384 LSB)
+              </span>
+              <div class="plotter-legend">
+                <span><i class="legend-dot" style="background: #f87171;"></i>ax</span>
+                <span><i class="legend-dot" style="background: #34f5a4;"></i>ay</span>
+                <span><i class="legend-dot" style="background: #60a5fa;"></i>az</span>
+                <span><i class="legend-dot" style="background: #c084fc;"></i>gz</span>
+              </div>
+            </div>
+            <canvas class="plotter-canvas" id="imuPlotterCanvas" width="620" height="165"></canvas>
+          </div>
+
+          <div class="metric-grid">
+            <div class="metric-box">
+              <span>Accel (<code>ax, ay, az</code>)</span>
+              <strong id="imuAccelReadout">0, 0, 16384</strong>
+            </div>
+            <div class="metric-box">
+              <span>Gyro (<code>gx, gy, gz</code>)</span>
+              <strong id="imuGyroReadout">0, 0, 0</strong>
+            </div>
+            <div class="metric-box">
+              <span>Filter Mode</span>
+              <strong id="imuModeReadout">Raw (1 sample)</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Serial Monitor Output -->
+        <div class="terminal-window">
+          <div class="terminal-topbar">
+            <span class="term-status">
+              <span class="term-dot" aria-hidden="true"></span>
+              <span id="sensorBaudLabel">Arduino Serial Monitor · 9600 baud</span>
+            </span>
+            <span id="sensorStreamTag">Ch 7: HC-SR04 Task 1</span>
+          </div>
+          <div class="terminal-log" id="sensorSerialLog" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- Right: Virtual Nucleo-F767ZI + Progress Sync + Concept + Wiring Table -->
+      <div class="bench-stack">
+        <div class="card">
+          <div id="sensorVirtualBoard"></div>
+        </div>
+
+        <div class="task-complete-bar">
+          <label class="check-item">
+            <input type="checkbox" id="currentSensorCheck" />
+            <span id="currentSensorCheckLabel">Mark Ch 7 (HC-SR04) done on Lab Hub</span>
+          </label>
+          <a href="./index.html#experiments" class="btn btn-outline btn-sm">View Hub Progress</a>
+        </div>
+
+        <div class="card">
+          <h2 style="font-size: var(--text-lg); margin-bottom: 0.6rem;">What the Hardware Is Doing</h2>
+          <p id="conceptExplain" style="font-size: var(--text-sm); color: var(--text-secondary);"></p>
+        </div>
+
+        <div class="card">
+          <h2 style="font-size: var(--text-lg); margin-bottom: 0.45rem;">Nucleo-144 F767ZI Wiring Map</h2>
+          <div class="table-scroll">
+            <table class="ref-table">
+              <thead>
+                <tr>
+                  <th>Sensor</th>
+                  <th>Power</th>
+                  <th>Signal / Bus Pins</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>HC-SR04</strong> (Ch 7)</td>
+                  <td><code>5V</code>, <code>GND</code></td>
+                  <td><code>Trig → D12</code>, <code>Echo → D13</code></td>
+                </tr>
+                <tr>
+                  <td><strong>MCP9808</strong> (Ch 8)</td>
+                  <td><code>3.3V</code>, <code>GND</code></td>
+                  <td><code>SDA → D14/SDA</code>, <code>SCL → D15/SCL</code> (<code>0x18</code>)</td>
+                </tr>
+                <tr>
+                  <td><strong>MPU-6050</strong> (Ch 9)</td>
+                  <td><code>3.3V</code>, <code>GND</code></td>
+                  <td><code>SDA → D14/SDA</code>, <code>SCL → D15/SCL</code> (<code>0x68</code>)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sketch Viewer -->
+    <section class="section">
+      <div class="card">
+        <div class="code-viewer-head">
+          <div>
+            <h2 style="font-size: var(--text-xl);">Lab Manual Arduino Sketch (<code>.ino</code>)</h2>
+            <p style="font-size: var(--text-sm); color: var(--text-secondary);">
+              Updates automatically as you switch between tasks in Chapters 7, 8, and 9.
+            </p>
+          </div>
+        </div>
+        <div class="code-parts" id="sensorSketchContainer"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      STM32 LabBench · Chapters 7–9: Sensor Interfacing (Nucleo-144 F767ZI)
+    </div>
+  </footer>
+
+  <script src="./js/nav.js"></script>
+  <script src="./js/nucleo-board.js"></script>
+  <script src="./js/sensors.js"></script>
+</body>
+</html>
